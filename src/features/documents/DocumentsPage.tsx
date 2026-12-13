@@ -5,6 +5,7 @@ import { useApi } from '../../api/useApi';
 import { Dropzone } from './Dropzone';
 import { STATUS_LABELS, type DocumentItem } from './types';
 import { uploadFiles } from './upload';
+import { UploadProgress, type UploadState } from './UploadProgress';
 
 function fileSize(bytes: number | null): string {
   if (bytes === null) return '';
@@ -16,19 +17,21 @@ function fileSize(bytes: number | null): string {
 export function DocumentsPage() {
   const { projectId = '' } = useParams();
   const { data, error: loadError, loading, reload } = useApi<DocumentItem[]>(`/projects/${projectId}/documents`);
-  const [uploading, setUploading] = useState(false);
+  const [upload, setUpload] = useState<UploadState | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const uploading = upload?.phase === 'sending';
 
   const handleFiles = async (files: File[]) => {
-    setUploading(true);
+    const names = files.map((file) => file.name);
+    setUpload({ phase: 'sending', percent: 0, names });
     setError(null);
     try {
-      await uploadFiles(projectId, files);
+      await uploadFiles(projectId, files, (percent) => setUpload({ phase: 'sending', percent, names }));
+      setUpload({ phase: 'done', names });
       reload();
     } catch (err) {
+      setUpload(null);
       setError(err instanceof Error ? err.message : 'Nie udało się wgrać plików.');
-    } finally {
-      setUploading(false);
     }
   };
 
@@ -37,6 +40,7 @@ export function DocumentsPage() {
       <h1 className="text-3xl font-bold tracking-tight text-navy">Dokumenty źródłowe</h1>
       <p className="mt-2 mb-6 text-slate-500">Wgraj faktury, karty odpadów, statystyki BHP i dane kadrowe.</p>
       <Dropzone disabled={uploading} onFiles={handleFiles} />
+      {upload && <UploadProgress state={upload} />}
       {(error ?? loadError) && (
         <p role="alert" className="mt-4 rounded-lg bg-red-50 px-4 py-3 text-sm text-red-700">
           {error ?? loadError}
