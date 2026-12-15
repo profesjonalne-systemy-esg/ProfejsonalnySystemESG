@@ -20,3 +20,21 @@ class MetricOut(BaseModel):
     confidence: float | None
     status: str
     reviewed_at: datetime | None
+
+
+class SourcePart(BaseModel):
+    text: str
+    highlight: bool
+
+
+class MetricSource(BaseModel):
+    """Podgląd źródła wskaźnika według śladu rewizyjnego (dokument, strona, cytat)."""
+
+    metric_id: int
+    document_id: int | None
+    document_name: str | None
+    page: int | None
+    page_label: str | None
+    quote: str | None
+    quote_found: bool
+    parts: list[SourcePart]  # pusta lista: brak tekstu strony (np. wartość wpisana ręcznie)
