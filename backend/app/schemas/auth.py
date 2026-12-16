@@ -1,5 +1,7 @@
 from pydantic import BaseModel, EmailStr, Field, field_validator
 
+from app.schemas.user import UserOut
+
 # bcrypt uwzględnia tylko pierwsze 72 bajty hasła
 BCRYPT_MAX_BYTES = 72
 
@@ -27,3 +29,21 @@ class RegisterIn(BaseModel):
         if not any(c.isdigit() for c in value) or not any(c.isalpha() for c in value):
             raise ValueError("Hasło musi zawierać co najmniej jedną literę i jedną cyfrę")
         return value
+
+
+class LoginIn(BaseModel):
+    # zwykły tekst zamiast EmailStr: zły adres ma dać ten sam błąd co złe hasło
+    email: str = Field(max_length=255)
+    password: str = Field(max_length=200)
+
+    @field_validator("email")
+    @classmethod
+    def lower_email(cls, value: str) -> str:
+        return value.strip().lower()
+
+
+class TokenOut(BaseModel):
+    access_token: str
+    token_type: str = "bearer"
+    expires_in: int  # sekundy
+    user: UserOut
