@@ -32,3 +32,26 @@ class SearchHit(BaseModel):
 class SearchResult(BaseModel):
     embedding_model: str
     hits: list[SearchHit]
+
+
+class ExtractedMetric(BaseModel):
+    id: int
+    indicator: str
+    pillar: str
+    name: str
+    value: float
+    unit: str
+    document_id: int
+    page: int
+    quote: str
+    quote_verified: bool
+    confidence: float
+
+
+class ExtractionOut(BaseModel):
+    """Wynik US 4.3. rejected: odpowiedzi modelu, których nie zapisaliśmy, i powód."""
+
+    model: str
+    created: int
+    metrics: list[ExtractedMetric]
+    rejected: list[str]

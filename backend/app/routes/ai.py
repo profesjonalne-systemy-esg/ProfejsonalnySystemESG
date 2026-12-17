@@ -4,12 +4,22 @@ from fastapi import APIRouter, Depends, HTTPException, Query, status
 from sqlalchemy.orm import Session
 
 from app.database import get_db
-from app.deps import can_see_project, get_current_user, get_project
+from app.deps import can_see_project, get_current_user, get_editable_project, get_project
 from app.models import Document, Project, User
 from app.models.ai import EMBEDDING_DIM
-from app.schemas.ai import ChunkPreview, ChunksPreview, IndexResult, SearchHit, SearchResult
+from app.schemas.ai import (
+    ChunkPreview,
+    ChunksPreview,
+    ExtractedMetric,
+    ExtractionOut,
+    IndexResult,
+    SearchHit,
+    SearchResult,
+)
+from app.services.ai.client import LLMError, LLMNotConfigured
 from app.services.ai.chunking import estimate_tokens
 from app.services.ai.embeddings import EmbeddingError, embed
+from app.services.ai.extraction import NoChunks, extract_project
 from app.services.ai.index import NoText, document_chunks, index_document, search
 
 router = APIRouter(prefix="/api", tags=["ai"])
@@ -97,4 +107,28 @@ def search_chunks(
             )
             for hit in hits
         ],
+    )
+
+
+@router.post("/projects/{project_id}/extract", response_model=ExtractionOut)
+def extract_metrics(
+    project: Project = Depends(get_editable_project), db: Session = Depends(get_db)
+):
+    """US 4.3: model językowy wyciąga wskaźniki GRI z zapisanych fragmentów dokumentów.
+
+    Wskaźniki trafiają do weryfikacji (status pending) z plikiem, stroną i cytatem.
+    """
+    try:
+        result = extract_project(db, project)
+    except NoChunks as e:
+        raise HTTPException(status.HTTP_409_CONFLICT, str(e)) from None
+    except LLMNotConfigured as e:
+        raise HTTPException(status.HTTP_503_SERVICE_UNAVAILABLE, str(e)) from None
+    except (LLMError, EmbeddingError) as e:
+        raise HTTPException(status.HTTP_502_BAD_GATEWAY, str(e)) from e
+    return ExtractionOut(
+        model=result.model,
+        created=len(result.created),
+        metrics=[ExtractedMetric.model_validate(m, from_attributes=True) for m in result.created],
+        rejected=result.rejected,
     )
